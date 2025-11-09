@@ -1,0 +1,2083 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BreastCare AI - Advanced Breast Cancer Detection Tool</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #3b82f6;
+            --primary-dark: #2563eb;
+            --secondary-color: #fbbf24;
+            --secondary-dark: #f59e0b;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --bg-color: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --border-color: #475569;
+            --shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 30%, #fbbf24 60%, #fcd34d 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text-primary);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(59, 130, 246, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(251, 191, 36, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(96, 165, 250, 0.2) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--bg-color);
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #60a5fa 30%, var(--secondary-color) 70%, #fcd34d 100%);
+            background-size: 200% 200%;
+            animation: headerGradient 8s ease infinite;
+            padding: 40px 30px;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            animation: rotate 20s linear infinite;
+        }
+
+        @keyframes headerGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            position: relative;
+            z-index: 1;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .icon {
+            font-size: 2.5rem;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        main {
+            padding: 40px 30px;
+        }
+
+        .upload-section {
+            margin-bottom: 30px;
+        }
+
+        .upload-area {
+            border: 3px dashed var(--border-color);
+            border-radius: 15px;
+            padding: 60px 30px;
+            text-align: center;
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .upload-area:hover::before {
+            opacity: 1;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-color);
+            background: var(--bg-tertiary);
+            transform: translateY(-2px);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary-color);
+            background: var(--bg-tertiary);
+            transform: scale(1.02);
+        }
+
+        .upload-content {
+            pointer-events: none;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-10px);
+            }
+        }
+
+        .upload-area h3 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .upload-area p {
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .camera-section {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #video {
+            width: 100%;
+            max-width: 640px;
+            border-radius: 15px;
+            background: var(--bg-secondary);
+            box-shadow: var(--shadow);
+        }
+
+        .camera-controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .image-preview {
+            position: relative;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #previewImg {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            object-fit: contain;
+        }
+
+        .btn-remove {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--danger-color);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow);
+        }
+
+        .btn-remove:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow);
+            color: white;
+        }
+
+        .btn-icon {
+            font-size: 1.2rem;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+            transform: translateY(-2px);
+        }
+
+        .btn-camera {
+            background: var(--secondary-color);
+        }
+
+        .btn-camera:hover {
+            background: #7c3aed;
+            transform: translateY(-2px);
+        }
+
+        .btn-analyze {
+            background: var(--success-color);
+        }
+
+        .btn-analyze:hover:not(:disabled) {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-reset {
+            background: var(--warning-color);
+        }
+
+        .btn-reset:hover {
+            background: #d97706;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid var(--bg-tertiary);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .results {
+            background: var(--bg-secondary);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 30px;
+            box-shadow: var(--shadow);
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .results h2 {
+            color: var(--text-primary);
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        .btn-download {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            padding: 12px 24px;
+            font-size: 0.95rem;
+        }
+
+        .btn-download:hover {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--secondary-dark) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-learn {
+            background: linear-gradient(135deg, var(--secondary-color) 0%, var(--primary-color) 100%);
+        }
+
+        .btn-learn:hover {
+            background: linear-gradient(135deg, var(--secondary-dark) 0%, var(--primary-dark) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(251, 191, 36, 0.4);
+        }
+
+        .btn-email {
+            background: linear-gradient(135deg, #ea4335 0%, #c5221f 100%);
+            padding: 12px 24px;
+            font-size: 0.95rem;
+        }
+
+        .btn-email:hover {
+            background: linear-gradient(135deg, #c5221f 0%, #a01c19 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(234, 67, 53, 0.4);
+        }
+
+        .mammogram-image {
+            width: 100%;
+            max-width: 500px;
+            height: auto;
+            margin: 20px auto;
+            display: block;
+            opacity: 0.95;
+            filter: drop-shadow(0 15px 30px rgba(0, 0, 0, 0.4)) brightness(1.1) contrast(1.1);
+            border-radius: 15px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .mammogram-image:hover {
+            transform: scale(1.02);
+        }
+
+        .clinical-data-section {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .clinical-data-section h3 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-content {
+            background: var(--bg-color);
+            margin: 5% auto;
+            padding: 40px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .close {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .close:hover {
+            color: var(--text-primary);
+        }
+
+        .modal-content h2 {
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+
+        .modal-content h3 {
+            color: var(--primary-color);
+            margin-top: 30px;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .modal-content p {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+
+        .modal-content ul {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-left: 20px;
+            margin-bottom: 20px;
+        }
+
+        .modal-content li {
+            margin-bottom: 10px;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(251, 191, 36, 0.1) 100%);
+            border-left: 4px solid var(--primary-color);
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .info-box.warning {
+            border-left-color: var(--secondary-color);
+        }
+
+        .risk-assessment {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            animation: slideUp 0.5s ease;
+        }
+
+        .risk-assessment h3 {
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .risk-level {
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            animation: pulse 2s infinite;
+        }
+
+        .risk-level.low {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: 2px solid #10b981;
+        }
+
+        .risk-level.medium {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            color: white;
+            border: 2px solid #fbbf24;
+        }
+
+        .risk-level.high {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            border: 2px solid #ef4444;
+        }
+
+        .risk-factors {
+            background: var(--bg-tertiary);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .risk-factors h4 {
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .risk-factor-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .risk-factor-item.positive {
+            border-left-color: var(--success-color);
+        }
+
+        .risk-factor-item.negative {
+            border-left-color: var(--danger-color);
+        }
+
+        .risk-factor-label {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .risk-factor-value {
+            color: var(--text-secondary);
+        }
+
+        .risk-recommendations {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(251, 191, 36, 0.1) 100%);
+            border-left: 4px solid var(--primary-color);
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 10px;
+        }
+
+        .risk-recommendations h4 {
+            color: var(--text-primary);
+            margin-bottom: 15px;
+        }
+
+        .risk-recommendations ul {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-left: 20px;
+        }
+
+        .risk-recommendations li {
+            margin-bottom: 10px;
+        }
+
+        .email-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .email-modal-content {
+            background: var(--bg-color);
+            margin: 10% auto;
+            padding: 40px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            animation: slideDown 0.3s ease;
+        }
+
+        .email-modal-content h3 {
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+
+        .email-input-group {
+            margin-bottom: 20px;
+        }
+
+        .email-input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .email-input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        .email-input-group input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .email-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .email-buttons .btn {
+            flex: 1;
+        }
+
+        .results-content {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .result-item {
+            background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .result-item.top {
+            background: linear-gradient(135deg, var(--success-color) 0%, #059669 50%, #10b981 100%);
+            border: 2px solid var(--success-color);
+            box-shadow: 0 8px 16px rgba(16, 185, 129, 0.3);
+            transform: scale(1.02);
+        }
+
+        .result-label {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .result-confidence {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            transition: width 0.5s ease;
+            border-radius: 4px;
+        }
+
+        .result-item.top .confidence-fill {
+            background: white;
+        }
+
+        footer {
+            background: var(--bg-secondary);
+            padding: 20px;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .model-config {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .model-config:hover {
+            box-shadow: 0 8px 12px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .model-config h3 {
+            margin-bottom: 15px;
+            color: var(--text-primary);
+        }
+
+        .model-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+
+        .model-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        .model-save-btn {
+            background: var(--primary-color);
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .model-save-btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 768px) {
+            .title {
+                font-size: 2rem;
+            }
+            
+            main {
+                padding: 20px;
+            }
+            
+            .upload-area {
+                padding: 40px 20px;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .results-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .btn-download {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .mammogram-image {
+                max-width: 250px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="title">
+                <span class="icon">🔍</span>
+                BreastCare AI
+            </h1>
+            <p class="subtitle">Advanced Breast Cancer Detection Tool</p>
+        </header>
+
+        <main>
+            <div style="text-align: center; margin-bottom: 30px;">
+                <img src="https://5.imimg.com/data5/SELLER/Default/2021/4/BR/OA/IY/37593675/mammomat-nova-3000-mammogram-machine.jpg" alt="MAMMOMAT Nova 3000 Mammography Machine" class="mammogram-image" onerror="this.onerror=null; this.src='https://images.pexels.com/photos/2280568/pexels-photo-2280568.jpeg?w=800&q=80';">
+            </div>
+
+            <div class="model-config">
+                <h3>📋 Configure Model URL</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 15px;">
+                    Enter your Teachable Machine model URL (get it from <a href="https://teachablemachine.withgoogle.com/" target="_blank" style="color: var(--primary-color);">teachablemachine.withgoogle.com</a>)
+                </p>
+                <input type="text" id="modelUrlInput" class="model-input" placeholder="https://teachablemachine.withgoogle.com/models/idod3uSaN/" value="https://teachablemachine.withgoogle.com/models/idod3uSaN/">
+                <button class="model-save-btn" id="saveModelBtn">Save Model URL</button>
+            </div>
+
+            <div class="clinical-data-section">
+                <h3>📝 Clinical Data Input</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="patientAge">Patient Age</label>
+                        <input type="number" id="patientAge" placeholder="Enter age" min="0" max="120">
+                    </div>
+                    <div class="form-group">
+                        <label for="patientGender">Gender</label>
+                        <select id="patientGender">
+                            <option value="">Select Gender</option>
+                            <option value="female">Female</option>
+                            <option value="male">Male</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="breastDensity">Breast Density</label>
+                        <select id="breastDensity">
+                            <option value="">Select Density</option>
+                            <option value="almost-entirely-fatty">Almost Entirely Fatty</option>
+                            <option value="scattered-fibroglandular">Scattered Fibroglandular</option>
+                            <option value="heterogeneously-dense">Heterogeneously Dense</option>
+                            <option value="extremely-dense">Extremely Dense</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="familyHistory">Family History</label>
+                        <select id="familyHistory">
+                            <option value="">Select</option>
+                            <option value="yes">Yes</option>
+                            <option value="no">No</option>
+                            <option value="unknown">Unknown</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="clinicalNotes">Clinical Notes</label>
+                    <textarea id="clinicalNotes" placeholder="Enter any additional clinical notes or observations..."></textarea>
+                </div>
+                <button class="btn btn-primary" id="saveClinicalDataBtn" style="width: 100%;">
+                    <span class="btn-icon">💾</span>
+                    Save Clinical Data & Calculate Risk
+                </button>
+            </div>
+
+            <div class="risk-assessment" id="riskAssessment" style="display: none;">
+                <h3>📊 Risk Assessment</h3>
+                <div class="risk-content" id="riskContent"></div>
+            </div>
+
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-content">
+                        <div class="upload-icon">📸</div>
+                        <h3>Upload or Capture Image</h3>
+                        <p>Drag and drop an image here, or click to browse</p>
+                        <input type="file" id="fileInput" accept="image/*" hidden>
+                        <button class="btn btn-primary" id="uploadBtn">Choose File</button>
+                    </div>
+                </div>
+                
+                <div class="camera-section" id="cameraSection" style="display: none;">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas" style="display: none;"></canvas>
+                    <div class="camera-controls">
+                        <button class="btn btn-secondary" id="stopCameraBtn">Stop Camera</button>
+                        <button class="btn btn-primary" id="captureBtn">Capture Photo</button>
+                    </div>
+                </div>
+
+                <div class="image-preview" id="imagePreview" style="display: none;">
+                    <img id="previewImg" alt="Preview">
+                    <button class="btn btn-remove" id="removeImageBtn">✕ Remove</button>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-learn" id="learnBtn">
+                    <span class="btn-icon">📚</span>
+                    Learn about Breast Cancer
+                </button>
+                <button class="btn btn-camera" id="cameraBtn">
+                    <span class="btn-icon">📷</span>
+                    Use Camera
+                </button>
+                <button class="btn btn-analyze" id="analyzeBtn" disabled>
+                    <span class="btn-icon">🚀</span>
+                    Analyze Image
+                </button>
+                <button class="btn btn-reset" id="resetBtn">
+                    <span class="btn-icon">🔄</span>
+                    Reset
+                </button>
+            </div>
+
+            <div class="loading" id="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing image...</p>
+            </div>
+
+            <div class="results" id="results" style="display: none;">
+                <div class="results-header">
+                    <h2>Detection Results</h2>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button class="btn btn-download" id="downloadBtn">
+                            <span class="btn-icon">📥</span>
+                            Download Report
+                        </button>
+                        <button class="btn btn-email" id="emailBtn">
+                            <span class="btn-icon">📧</span>
+                            Send via Email
+                        </button>
+                    </div>
+                </div>
+                <div class="results-content" id="resultsContent"></div>
+            </div>
+        </main>
+
+        <footer>
+            <p><strong>Breast Care AI</strong> - Powered by Teachable Machine & TensorFlow.js</p>
+            <p style="margin-top: 10px; font-size: 0.85rem;">
+                <a href="https://breastcare-ai.com" target="_blank" style="color: var(--primary-color); text-decoration: none;">breastcare-ai.com</a>
+            </p>
+        </footer>
+    </div>
+
+    <!-- Email Modal -->
+    <div id="emailModal" class="email-modal">
+        <div class="email-modal-content">
+            <span class="close" id="closeEmailModal">&times;</span>
+            <h3>📧 Send Report via Email</h3>
+            <div class="email-input-group">
+                <label for="emailInput">Enter your Gmail address:</label>
+                <input type="email" id="emailInput" placeholder="your.email@gmail.com" autocomplete="email">
+                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 8px;">
+                    Email will be sent automatically when you enter a valid Gmail address
+                </p>
+            </div>
+            <div class="email-input-group">
+                <label for="emailSubject">Subject (optional):</label>
+                <input type="text" id="emailSubject" placeholder="BreastCare AI - Analysis Report" value="BreastCare AI - Analysis Report">
+            </div>
+            <div class="email-buttons">
+                <button class="btn btn-primary" id="sendEmailBtn">
+                    <span class="btn-icon">📧</span>
+                    Send Email Now
+                </button>
+                <button class="btn btn-secondary" id="cancelEmailBtn">Cancel</button>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 20px; line-height: 1.6;">
+                <strong>Note:</strong> Email will be sent automatically as soon as you enter a valid Gmail address. Your default email client will open with the report.
+            </p>
+        </div>
+    </div>
+
+    <!-- Learn Modal -->
+    <div id="learnModal" class="modal">
+        <div class="modal-content">
+            <span class="close" id="closeModal">&times;</span>
+            <h2>📚 Understanding Breast Cancer</h2>
+            
+            <div class="info-box">
+                <h3>What is Breast Cancer?</h3>
+                <p>
+                    Breast cancer is a disease in which cells in the breast grow out of control. 
+                    There are different kinds of breast cancer. The kind of breast cancer depends on 
+                    which cells in the breast turn into cancer.
+                </p>
+                <p>
+                    Breast cancer can begin in different parts of the breast. A breast is made up of 
+                    three main parts: lobules, ducts, and connective tissue. The lobules are the 
+                    glands that produce milk. The ducts are tubes that carry milk to the nipple. 
+                    The connective tissue (which consists of fibrous and fatty tissue) surrounds and 
+                    holds everything together.
+                </p>
+            </div>
+
+            <h3>🔬 Malignant vs Benign</h3>
+            
+            <div class="info-box">
+                <h4 style="color: var(--danger-color); margin-top: 0;">Malignant (Cancerous)</h4>
+                <p>
+                    <strong>Malignant</strong> tumors are cancerous. They can invade nearby tissues and 
+                    spread to other parts of the body through the bloodstream or lymphatic system. 
+                    Malignant cells:
+                </p>
+                <ul>
+                    <li>Grow uncontrollably and rapidly</li>
+                    <li>Invade surrounding healthy tissue</li>
+                    <li>Can metastasize (spread) to other organs</li>
+                    <li>Require immediate medical treatment</li>
+                    <li>Can be life-threatening if not treated</li>
+                </ul>
+                <p>
+                    In breast cancer, malignant tumors can spread to lymph nodes, bones, liver, lungs, 
+                    or brain. Early detection and treatment are crucial for better outcomes.
+                </p>
+            </div>
+
+            <div class="info-box warning">
+                <h4 style="color: var(--secondary-color); margin-top: 0;">Benign (Non-Cancerous)</h4>
+                <p>
+                    <strong>Benign</strong> tumors are not cancerous. They do not invade nearby tissue 
+                    or spread to other parts of the body. Benign cells:
+                </p>
+                <ul>
+                    <li>Grow slowly and in a controlled manner</li>
+                    <li>Stay in one place and don't invade other tissues</li>
+                    <li>Do not spread to other parts of the body</li>
+                    <li>Usually not life-threatening</li>
+                    <li>May not require treatment, but should be monitored</li>
+                </ul>
+                <p>
+                    Common benign breast conditions include fibroadenomas, cysts, and fibrocystic changes. 
+                    While benign, some may need to be removed if they cause symptoms or grow large.
+                </p>
+            </div>
+
+            <h3>🔍 Key Differences</h3>
+            <div style="background: var(--bg-secondary); padding: 20px; border-radius: 10px; margin: 20px 0;">
+                <table style="width: 100%; color: var(--text-secondary); border-collapse: collapse;">
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <th style="padding: 10px; text-align: left; color: var(--text-primary);">Characteristic</th>
+                        <th style="padding: 10px; text-align: left; color: var(--danger-color);">Malignant</th>
+                        <th style="padding: 10px; text-align: left; color: var(--secondary-color);">Benign</th>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 10px;">Growth Rate</td>
+                        <td style="padding: 10px;">Rapid, uncontrolled</td>
+                        <td style="padding: 10px;">Slow, controlled</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 10px;">Invasion</td>
+                        <td style="padding: 10px;">Invades nearby tissue</td>
+                        <td style="padding: 10px;">Does not invade</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 10px;">Metastasis</td>
+                        <td style="padding: 10px;">Can spread to other organs</td>
+                        <td style="padding: 10px;">Does not spread</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 10px;">Treatment</td>
+                        <td style="padding: 10px;">Requires immediate treatment</td>
+                        <td style="padding: 10px;">May not need treatment</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px;">Prognosis</td>
+                        <td style="padding: 10px;">Can be life-threatening</td>
+                        <td style="padding: 10px;">Usually not dangerous</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="info-box">
+                <h3>⚠️ Important Note</h3>
+                <p>
+                    This tool is designed to assist healthcare professionals in image analysis. 
+                    It should not be used as a substitute for professional medical diagnosis. 
+                    Always consult with qualified healthcare providers for proper diagnosis and treatment.
+                </p>
+                <p>
+                    Early detection through regular mammograms and self-examinations can significantly 
+                    improve treatment outcomes. If you notice any changes in your breasts, consult 
+                    a healthcare professional immediately.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Get model URL from localStorage or use default
+        let MODEL_URL = localStorage.getItem('teachableMachineModelUrl') || "https://teachablemachine.withgoogle.com/models/idod3uSaN/";
+
+        let model, maxPredictions;
+        let stream = null;
+        let currentImage = null;
+        let lastPrediction = null;
+        let clinicalData = {
+            age: '',
+            gender: '',
+            breastDensity: '',
+            familyHistory: '',
+            notes: ''
+        };
+
+        // Initialize the application
+        async function init() {
+            // Load saved model URL
+            const savedUrl = localStorage.getItem('teachableMachineModelUrl');
+            if (savedUrl) {
+                document.getElementById('modelUrlInput').value = savedUrl;
+                MODEL_URL = savedUrl;
+            }
+
+            // Load clinical data
+            loadClinicalData();
+            
+            // Calculate risk if data exists
+            if (clinicalData.age || clinicalData.gender || clinicalData.breastDensity || clinicalData.familyHistory) {
+                calculateRiskAssessment();
+            }
+
+            // Try to load model if URL is configured
+            if (MODEL_URL && !MODEL_URL.includes('YOUR_MODEL_ID')) {
+                await loadModel();
+            }
+
+            // Set up event listeners
+            setupEventListeners();
+        }
+
+        async function loadModel() {
+            if (!MODEL_URL || MODEL_URL.includes('YOUR_MODEL_ID')) {
+                return;
+            }
+
+            const modelURL = MODEL_URL + "model.json";
+            const metadataURL = MODEL_URL + "metadata.json";
+
+            try {
+                // Load the model and metadata
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+                
+                console.log("Model loaded successfully");
+                console.log("Number of classes:", maxPredictions);
+                
+                // Update UI to show model is loaded
+                const modelConfig = document.querySelector('.model-config');
+                modelConfig.style.borderColor = 'var(--success-color)';
+            } catch (error) {
+                console.error("Error loading model:", error);
+                showModelError();
+            }
+        }
+
+        function showModelError() {
+            const modelConfig = document.querySelector('.model-config');
+            modelConfig.style.borderColor = 'var(--danger-color)';
+            alert('Failed to load the model. Please check the model URL and try again.');
+        }
+
+        function setupEventListeners() {
+            const fileInput = document.getElementById('fileInput');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const uploadArea = document.getElementById('uploadArea');
+            const cameraBtn = document.getElementById('cameraBtn');
+            const stopCameraBtn = document.getElementById('stopCameraBtn');
+            const captureBtn = document.getElementById('captureBtn');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const removeImageBtn = document.getElementById('removeImageBtn');
+            const saveModelBtn = document.getElementById('saveModelBtn');
+            const modelUrlInput = document.getElementById('modelUrlInput');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const learnBtn = document.getElementById('learnBtn');
+            const closeModal = document.getElementById('closeModal');
+            const learnModal = document.getElementById('learnModal');
+            const saveClinicalDataBtn = document.getElementById('saveClinicalDataBtn');
+            const emailBtn = document.getElementById('emailBtn');
+            const emailModal = document.getElementById('emailModal');
+            const closeEmailModal = document.getElementById('closeEmailModal');
+            const sendEmailBtn = document.getElementById('sendEmailBtn');
+            const cancelEmailBtn = document.getElementById('cancelEmailBtn');
+
+            // Save model URL
+            saveModelBtn.addEventListener('click', async () => {
+                const url = modelUrlInput.value.trim();
+                if (!url) {
+                    alert('Please enter a model URL');
+                    return;
+                }
+                
+                // Ensure URL ends with /
+                MODEL_URL = url.endsWith('/') ? url : url + '/';
+                localStorage.setItem('teachableMachineModelUrl', MODEL_URL);
+                
+                // Reload model
+                await loadModel();
+                alert('Model URL saved! Model is loading...');
+            });
+
+            // Upload button click
+            uploadBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                fileInput.click();
+            });
+
+            // File input change
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+
+            // Drag and drop
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                    handleFileSelect(file);
+                } else {
+                    alert('Please drop a valid image file');
+                }
+            });
+
+            // Click on upload area
+            uploadArea.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            // Camera button
+            cameraBtn.addEventListener('click', startCamera);
+
+            // Stop camera button
+            stopCameraBtn.addEventListener('click', stopCamera);
+
+            // Capture button
+            captureBtn.addEventListener('click', capturePhoto);
+
+            // Analyze button
+            analyzeBtn.addEventListener('click', analyzeImage);
+
+            // Reset button
+            resetBtn.addEventListener('click', resetAll);
+
+            // Remove image button
+            removeImageBtn.addEventListener('click', removeImage);
+
+            // Download report button
+            downloadBtn.addEventListener('click', downloadReport);
+
+            // Learn about breast cancer button
+            learnBtn.addEventListener('click', () => {
+                learnModal.style.display = 'block';
+            });
+
+            // Close modal
+            closeModal.addEventListener('click', () => {
+                learnModal.style.display = 'none';
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', (e) => {
+                if (e.target === learnModal) {
+                    learnModal.style.display = 'none';
+                }
+            });
+
+            // Save clinical data button
+            saveClinicalDataBtn.addEventListener('click', saveClinicalData);
+
+            // Set up email input auto-send functionality
+            let emailTimeout;
+            let hasAutoSent = false;
+            const emailInput = document.getElementById('emailInput');
+            
+            // Auto-send immediately when valid Gmail is entered
+            emailInput.addEventListener('input', function() {
+                clearTimeout(emailTimeout);
+                const email = emailInput.value.trim();
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                
+                // Check if it's a Gmail address (gmail.com or googlemail.com)
+                const isGmail = emailRegex.test(email) && (email.toLowerCase().includes('@gmail.com') || email.toLowerCase().includes('@googlemail.com'));
+                
+                if (isGmail && !hasAutoSent) {
+                    // Auto-send immediately after a very short delay to ensure email is fully entered
+                    emailTimeout = setTimeout(() => {
+                        hasAutoSent = true;
+                        sendReportViaEmail();
+                    }, 300);
+                }
+            });
+
+            // Email report button
+            emailBtn.addEventListener('click', () => {
+                if (!lastPrediction || lastPrediction.length === 0) {
+                    alert('No results to send. Please analyze an image first.');
+                    return;
+                }
+                hasAutoSent = false; // Reset flag when modal opens
+                emailModal.style.display = 'block';
+                emailInput.value = ''; // Clear previous input
+                emailInput.focus();
+            });
+
+            // Close email modal
+            closeEmailModal.addEventListener('click', () => {
+                emailModal.style.display = 'none';
+            });
+
+            cancelEmailBtn.addEventListener('click', () => {
+                emailModal.style.display = 'none';
+            });
+
+            // Close email modal when clicking outside
+            window.addEventListener('click', (e) => {
+                if (e.target === emailModal) {
+                    emailModal.style.display = 'none';
+                }
+            });
+
+            // Send email button
+            sendEmailBtn.addEventListener('click', sendReportViaEmail);
+        }
+
+        function handleFileSelect(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                alert('Please select a valid image file');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                displayImage(e.target.result);
+            };
+            reader.onerror = () => {
+                alert('Error reading file. Please try again.');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function displayImage(imageSrc) {
+            currentImage = imageSrc;
+            const previewImg = document.getElementById('previewImg');
+            const imagePreview = document.getElementById('imagePreview');
+            const uploadArea = document.getElementById('uploadArea');
+            const cameraSection = document.getElementById('cameraSection');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const results = document.getElementById('results');
+
+            previewImg.src = imageSrc;
+            imagePreview.style.display = 'block';
+            uploadArea.style.display = 'none';
+            cameraSection.style.display = 'none';
+            analyzeBtn.disabled = false;
+            results.style.display = 'none';
+        }
+
+        async function startCamera() {
+            try {
+                // Stop any existing stream
+                if (stream) {
+                    stopCamera();
+                }
+
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    } 
+                });
+                
+                const video = document.getElementById('video');
+                const cameraSection = document.getElementById('cameraSection');
+                const uploadArea = document.getElementById('uploadArea');
+                const imagePreview = document.getElementById('imagePreview');
+                const results = document.getElementById('results');
+
+                video.srcObject = stream;
+                cameraSection.style.display = 'block';
+                uploadArea.style.display = 'none';
+                imagePreview.style.display = 'none';
+                results.style.display = 'none';
+            } catch (error) {
+                console.error('Error accessing camera:', error);
+                alert('Unable to access camera. Please check permissions and make sure your device has a camera.');
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            const cameraSection = document.getElementById('cameraSection');
+            const uploadArea = document.getElementById('uploadArea');
+            const video = document.getElementById('video');
+            
+            video.srcObject = null;
+            cameraSection.style.display = 'none';
+            uploadArea.style.display = 'block';
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                ctx.drawImage(video, 0, 0);
+
+                const imageSrc = canvas.toDataURL('image/png');
+                displayImage(imageSrc);
+                stopCamera();
+            } else {
+                alert('Camera not ready. Please wait a moment and try again.');
+            }
+        }
+
+        async function analyzeImage() {
+            if (!currentImage) {
+                alert('Please select an image first');
+                return;
+            }
+
+            if (!model) {
+                alert('Model not loaded. Please configure and save your model URL first.');
+                return;
+            }
+
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const resultsContent = document.getElementById('resultsContent');
+
+            // Show loading
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            analyzeBtn.disabled = true;
+
+            try {
+                const image = new Image();
+                image.crossOrigin = 'anonymous';
+                image.src = currentImage;
+                
+                await new Promise((resolve, reject) => {
+                    image.onload = resolve;
+                    image.onerror = reject;
+                });
+
+                // Make prediction
+                const prediction = await model.predict(image);
+                
+                // Sort predictions by confidence
+                prediction.sort((a, b) => b.probability - a.probability);
+
+                // Display results
+                resultsContent.innerHTML = '';
+                prediction.forEach((pred, index) => {
+                    const resultItem = document.createElement('div');
+                    resultItem.className = 'result-item' + (index === 0 ? ' top' : '');
+                    
+                    const confidence = (pred.probability * 100).toFixed(2);
+                    
+                    resultItem.innerHTML = `
+                        <div style="flex: 1;">
+                            <div class="result-label">${pred.className}</div>
+                            <div class="confidence-bar">
+                                <div class="confidence-fill" style="width: ${confidence}%"></div>
+                            </div>
+                        </div>
+                        <div class="result-confidence">${confidence}%</div>
+                    `;
+                    
+                    resultsContent.appendChild(resultItem);
+                });
+
+                // Store prediction for download
+                lastPrediction = prediction;
+
+                // Show results
+                loading.style.display = 'none';
+                results.style.display = 'block';
+                analyzeBtn.disabled = false;
+
+            } catch (error) {
+                console.error('Error analyzing image:', error);
+                alert('Error analyzing image. Please make sure the model is correctly configured and try again.');
+                loading.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function removeImage() {
+            currentImage = null;
+            const imagePreview = document.getElementById('imagePreview');
+            const uploadArea = document.getElementById('uploadArea');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const results = document.getElementById('results');
+            const fileInput = document.getElementById('fileInput');
+            const previewImg = document.getElementById('previewImg');
+
+            previewImg.src = '';
+            imagePreview.style.display = 'none';
+            uploadArea.style.display = 'block';
+            analyzeBtn.disabled = true;
+            results.style.display = 'none';
+            fileInput.value = '';
+        }
+
+        function resetAll() {
+            removeImage();
+            stopCamera();
+            
+            const loading = document.getElementById('loading');
+            loading.style.display = 'none';
+            lastPrediction = null;
+        }
+
+        function saveClinicalData() {
+            clinicalData = {
+                age: document.getElementById('patientAge').value,
+                gender: document.getElementById('patientGender').value,
+                breastDensity: document.getElementById('breastDensity').value,
+                familyHistory: document.getElementById('familyHistory').value,
+                notes: document.getElementById('clinicalNotes').value
+            };
+
+            // Save to localStorage
+            localStorage.setItem('clinicalData', JSON.stringify(clinicalData));
+
+            // Calculate and display risk assessment
+            calculateRiskAssessment();
+
+            // Show success message
+            const btn = document.getElementById('saveClinicalDataBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="btn-icon">✓</span> Data Saved!';
+            btn.style.background = 'var(--success-color)';
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = '';
+            }, 2000);
+        }
+
+        function calculateRiskAssessment() {
+            const riskAssessment = document.getElementById('riskAssessment');
+            const riskContent = document.getElementById('riskContent');
+            
+            if (!clinicalData.age && !clinicalData.gender && !clinicalData.breastDensity && !clinicalData.familyHistory) {
+                riskAssessment.style.display = 'none';
+                return;
+            }
+
+            let riskScore = 0;
+            let riskFactors = [];
+            let recommendations = [];
+
+            // Age factor
+            const age = parseInt(clinicalData.age);
+            if (age) {
+                if (age >= 50) {
+                    riskScore += 30;
+                    riskFactors.push({ label: 'Age (50+)', value: 'Higher risk', type: 'positive' });
+                } else if (age >= 40) {
+                    riskScore += 15;
+                    riskFactors.push({ label: 'Age (40-49)', value: 'Moderate risk', type: 'positive' });
+                } else if (age >= 30) {
+                    riskScore += 5;
+                    riskFactors.push({ label: 'Age (30-39)', value: 'Lower risk', type: 'negative' });
+                } else {
+                    riskFactors.push({ label: 'Age (<30)', value: 'Lower risk', type: 'negative' });
+                }
+            }
+
+            // Gender factor
+            if (clinicalData.gender === 'female') {
+                riskScore += 20;
+                riskFactors.push({ label: 'Gender', value: 'Female (higher risk)', type: 'positive' });
+            } else if (clinicalData.gender === 'male') {
+                riskFactors.push({ label: 'Gender', value: 'Male (lower risk)', type: 'negative' });
+            }
+
+            // Breast density factor
+            if (clinicalData.breastDensity === 'extremely-dense' || clinicalData.breastDensity === 'heterogeneously-dense') {
+                riskScore += 25;
+                riskFactors.push({ label: 'Breast Density', value: 'High density (increased risk)', type: 'positive' });
+            } else if (clinicalData.breastDensity === 'scattered-fibroglandular') {
+                riskScore += 10;
+                riskFactors.push({ label: 'Breast Density', value: 'Moderate density', type: 'positive' });
+            } else if (clinicalData.breastDensity === 'almost-entirely-fatty') {
+                riskFactors.push({ label: 'Breast Density', value: 'Low density (lower risk)', type: 'negative' });
+            }
+
+            // Family history factor
+            if (clinicalData.familyHistory === 'yes') {
+                riskScore += 35;
+                riskFactors.push({ label: 'Family History', value: 'Yes (significantly increased risk)', type: 'positive' });
+                recommendations.push('Consider genetic counseling and testing');
+                recommendations.push('More frequent screening may be recommended');
+            } else if (clinicalData.familyHistory === 'no') {
+                riskFactors.push({ label: 'Family History', value: 'No (lower risk)', type: 'negative' });
+            }
+
+            // Determine risk level
+            let riskLevel, riskText, riskDescription;
+            if (riskScore >= 60) {
+                riskLevel = 'high';
+                riskText = 'HIGH RISK';
+                riskDescription = 'You have several risk factors that may increase your likelihood of developing breast cancer.';
+                recommendations.push('Consult with a healthcare provider for personalized screening schedule');
+                recommendations.push('Consider more frequent mammograms (every 6-12 months)');
+                recommendations.push('Discuss preventive measures with your doctor');
+            } else if (riskScore >= 30) {
+                riskLevel = 'medium';
+                riskText = 'MODERATE RISK';
+                riskDescription = 'You have some risk factors. Regular screening and monitoring are important.';
+                recommendations.push('Follow standard screening guidelines (annual mammograms starting at age 40)');
+                recommendations.push('Perform monthly self-examinations');
+                recommendations.push('Maintain a healthy lifestyle');
+            } else {
+                riskLevel = 'low';
+                riskText = 'LOW RISK';
+                riskDescription = 'Based on the provided information, your risk appears to be lower. However, regular screening is still important.';
+                recommendations.push('Follow standard screening guidelines');
+                recommendations.push('Perform monthly self-examinations');
+                recommendations.push('Maintain a healthy lifestyle with regular exercise');
+            }
+
+            // Build risk assessment display
+            let html = `
+                <div class="risk-level ${riskLevel}">
+                    <div style="font-size: 2rem; margin-bottom: 10px;">${riskText}</div>
+                    <div style="font-size: 1rem; opacity: 0.9;">${riskDescription}</div>
+                    <div style="font-size: 0.9rem; margin-top: 10px; opacity: 0.8;">Risk Score: ${riskScore}/100</div>
+                </div>
+
+                <div class="risk-factors">
+                    <h4>📋 Risk Factors Analysis</h4>
+            `;
+
+            if (riskFactors.length > 0) {
+                riskFactors.forEach(factor => {
+                    html += `
+                        <div class="risk-factor-item ${factor.type}">
+                            <span class="risk-factor-label">${factor.label}</span>
+                            <span class="risk-factor-value">${factor.value}</span>
+                        </div>
+                    `;
+                });
+            } else {
+                html += `<p style="color: var(--text-secondary);">No risk factors assessed. Please provide more clinical data.</p>`;
+            }
+
+            html += `</div>`;
+
+            if (recommendations.length > 0) {
+                html += `
+                    <div class="risk-recommendations">
+                        <h4>💡 Recommendations</h4>
+                        <ul>
+                `;
+                recommendations.forEach(rec => {
+                    html += `<li>${rec}</li>`;
+                });
+                html += `
+                        </ul>
+                    </div>
+                `;
+            }
+
+            html += `
+                <div class="info-box" style="margin-top: 20px;">
+                    <p style="margin: 0; font-size: 0.9rem;">
+                        <strong>⚠️ Important:</strong> This risk assessment is based on the provided clinical data and is for informational purposes only. 
+                        It should not replace professional medical advice. Always consult with qualified healthcare providers for accurate risk assessment and screening recommendations.
+                    </p>
+                </div>
+            `;
+
+            riskContent.innerHTML = html;
+            riskAssessment.style.display = 'block';
+
+            // Scroll to risk assessment
+            riskAssessment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function sendReportViaEmail() {
+            const emailInput = document.getElementById('emailInput');
+            const emailSubject = document.getElementById('emailSubject');
+            const email = emailInput.value.trim();
+
+            // Validate email
+            if (!email) {
+                return; // Silently return if no email
+            }
+
+            // Basic email validation
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                return; // Silently return if invalid email
+            }
+
+            // Generate report content
+            const now = new Date();
+            const dateTime = now.toLocaleString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            const sortedPredictions = [...lastPrediction].sort((a, b) => b.probability - a.probability);
+
+            let reportContent = `BREASTCARE AI - ANALYSIS REPORT\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n\n`;
+            reportContent += `Report Generated: ${dateTime}\n`;
+            reportContent += `Model: ${MODEL_URL}\n\n`;
+            reportContent += `CLINICAL DATA\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n\n`;
+            reportContent += `Patient Age: ${clinicalData.age || 'Not provided'}\n`;
+            reportContent += `Gender: ${clinicalData.gender || 'Not provided'}\n`;
+            reportContent += `Breast Density: ${clinicalData.breastDensity || 'Not provided'}\n`;
+            reportContent += `Family History: ${clinicalData.familyHistory || 'Not provided'}\n`;
+            reportContent += `Clinical Notes: ${clinicalData.notes || 'None'}\n\n`;
+            reportContent += `DETECTION RESULTS\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n\n`;
+
+            sortedPredictions.forEach((pred, index) => {
+                const confidence = (pred.probability * 100).toFixed(2);
+                reportContent += `${index + 1}. ${pred.className}\n`;
+                reportContent += `   Confidence: ${confidence}%\n\n`;
+            });
+
+            reportContent += `SUMMARY\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n\n`;
+            reportContent += `Top Prediction: ${sortedPredictions[0].className}\n`;
+            reportContent += `Confidence: ${(sortedPredictions[0].probability * 100).toFixed(2)}%\n`;
+            reportContent += `Total Classes Detected: ${sortedPredictions.length}\n\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n`;
+            reportContent += `Powered by Teachable Machine & TensorFlow.js\n`;
+            reportContent += `BreastCare AI - Advanced Breast Cancer Detection Tool\n`;
+            reportContent += `═══════════════════════════════════════════════════════════\n`;
+
+            // Encode the email content
+            const subject = encodeURIComponent(emailSubject.value || 'BreastCare AI - Analysis Report');
+            const body = encodeURIComponent(reportContent);
+
+            // Create mailto link
+            const mailtoLink = `mailto:${email}?subject=${subject}&body=${body}`;
+
+            // Open email client immediately
+            window.location.href = mailtoLink;
+
+            // Close modal immediately
+            emailModal.style.display = 'none';
+            
+            // Show success message
+            const btn = document.getElementById('emailBtn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="btn-icon">✓</span> Sent!';
+            btn.style.background = 'var(--success-color)';
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.background = '';
+            }, 2000);
+
+            // Clear email input
+            emailInput.value = '';
+        }
+
+        function loadClinicalData() {
+            const saved = localStorage.getItem('clinicalData');
+            if (saved) {
+                clinicalData = JSON.parse(saved);
+                document.getElementById('patientAge').value = clinicalData.age || '';
+                document.getElementById('patientGender').value = clinicalData.gender || '';
+                document.getElementById('breastDensity').value = clinicalData.breastDensity || '';
+                document.getElementById('familyHistory').value = clinicalData.familyHistory || '';
+                document.getElementById('clinicalNotes').value = clinicalData.notes || '';
+            }
+        }
+
+        function downloadReport() {
+            if (!lastPrediction || lastPrediction.length === 0) {
+                alert('No results to download. Please analyze an image first.');
+                return;
+            }
+
+            // Get current date and time
+            const now = new Date();
+            const dateTime = now.toLocaleString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            // Sort predictions by confidence
+            const sortedPredictions = [...lastPrediction].sort((a, b) => b.probability - a.probability);
+
+            // Create report content
+            let reportContent = `╔══════════════════════════════════════════════════════════════╗
+║              BREASTCARE AI - ANALYSIS REPORT                      ║
+╚══════════════════════════════════════════════════════════════╝
+
+Report Generated: ${dateTime}
+Model: ${MODEL_URL}
+
+${'═'.repeat(60)}
+                    CLINICAL DATA
+${'═'.repeat(60)}
+
+Patient Age: ${clinicalData.age || 'Not provided'}
+Gender: ${clinicalData.gender || 'Not provided'}
+Breast Density: ${clinicalData.breastDensity || 'Not provided'}
+Family History: ${clinicalData.familyHistory || 'Not provided'}
+Clinical Notes: ${clinicalData.notes || 'None'}
+
+${'═'.repeat(60)}
+                    DETECTION RESULTS
+${'═'.repeat(60)}
+
+`;
+
+            sortedPredictions.forEach((pred, index) => {
+                const confidence = (pred.probability * 100).toFixed(2);
+                const barLength = Math.round(confidence / 2);
+                const bar = '█'.repeat(barLength) + '░'.repeat(50 - barLength);
+                
+                reportContent += `
+${index + 1}. ${pred.className}
+   Confidence: ${confidence}%
+   ${bar}
+   
+`;
+            });
+
+            reportContent += `
+${'═'.repeat(60)}
+                    SUMMARY
+${'═'.repeat(60)}
+
+Top Prediction: ${sortedPredictions[0].className}
+Confidence: ${(sortedPredictions[0].probability * 100).toFixed(2)}%
+
+Total Classes Detected: ${sortedPredictions.length}
+
+${'═'.repeat(60)}
+Powered by Teachable Machine & TensorFlow.js
+BreastCare AI - Advanced Breast Cancer Detection Tool
+${'═'.repeat(60)}
+`;
+
+            // Create and download the file
+            const blob = new Blob([reportContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BreastCare_AI_Report_${now.getFullYear()}_${String(now.getMonth() + 1).padStart(2, '0')}_${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            // Show success message
+            const downloadBtn = document.getElementById('downloadBtn');
+            const originalText = downloadBtn.innerHTML;
+            downloadBtn.innerHTML = '<span class="btn-icon">✓</span> Downloaded!';
+            downloadBtn.style.background = 'var(--success-color)';
+            setTimeout(() => {
+                downloadBtn.innerHTML = originalText;
+                downloadBtn.style.background = '';
+            }, 2000);
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
